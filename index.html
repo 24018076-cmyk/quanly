@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Tiệm Giặt Sấy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body class="bg-gray-100 p-3 md:p-6 font-sans">
+    <!-- Màn hình đăng nhập nhân viên -->
+    <div id="loginBox" class="max-w-md mx-auto bg-white rounded-xl shadow-md p-6 mt-8">
+        <h1 class="text-2xl font-bold text-blue-600 text-center mb-2">🧺 QUẢN LÝ GIẶT SẤY</h1>
+        <p class="text-sm text-gray-500 text-center mb-5">Đăng nhập tài khoản nhân viên để điểm danh ca trực & lên đơn</p>
+        <div class="space-y-3">
+            <input type="email" id="loginEmail" placeholder="Email nhân viên" class="w-full p-2.5 border rounded-lg">
+            <input type="password" id="loginPassword" placeholder="Mật khẩu" class="w-full p-2.5 border rounded-lg">
+            <button id="loginBtn" type="button" onclick="loginStaff()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg transition">
+                ĐĂNG NHẬP
+            </button>
+        </div>
+        <p id="loginError" class="text-red-600 text-xs mt-3 text-center hidden"></p>
+    </div>
+
+    <!-- Giao diện chính sau khi đăng nhập -->
+    <div id="appBox" class="hidden max-w-4xl mx-auto bg-white rounded-xl shadow-md p-4 md:p-6">
+        <div class="flex flex-col sm:flex-row justify-between items-center gap-2 border-b pb-3 mb-5">
+            <div>
+                <h1 class="text-xl md:text-2xl font-bold text-blue-600">🧺 QUẢN LÝ GIẶT SẤY</h1>
+                <p class="text-xs text-gray-600 mt-0.5">
+                    Đang đăng nhập: <strong id="currentUserLabel" class="text-gray-900">---</strong>
+                    <span id="adminBadge" class="hidden ml-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold text-[11px]">Quản lý</span>
+                </p>
+            </div>
+            <button onclick="logoutStaff()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 text-xs font-semibold px-3.5 py-2 rounded-lg">
+                Đăng xuất
+            </button>
+        </div>
+
+        <!-- Khung điểm danh ca trực theo giao diện thẻ xanh hiện đại -->
+        <div class="bg-white rounded-2xl shadow-sm border border-blue-200 overflow-hidden mb-6">
+            <div class="bg-blue-600 text-white px-4 py-3 flex flex-wrap justify-between items-center gap-2">
+                <div class="flex items-center gap-2 font-bold text-base md:text-lg tracking-wide">
+                    <span>📋 ĐIỂM DANH CA TRỰC</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="todayDateBadge" class="bg-white text-blue-600 font-bold text-xs md:text-sm px-3 py-1 rounded-full shadow-sm">
+                        --/--/----
+                    </span>
+                    <button id="exportShiftsBtn" onclick="exportShiftsExcel()" class="hidden bg-emerald-500 hover:bg-emerald-600 text-white text-xs md:text-sm font-bold px-3 py-1.5 rounded-full shadow-sm whitespace-nowrap transition">
+                        📊 Xuất Excel Tổng Kết Ca
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 md:p-5 bg-slate-50/60">
+                <p class="text-sm font-bold text-gray-700 mb-3">Chọn ca trực của bạn:</p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Thứ trong tuần</label>
+                        <select id="shiftDaySelect" class="w-full p-2.5 border-2 border-blue-500 rounded-xl bg-white text-blue-700 font-bold text-sm focus:outline-none">
+                            <option value="Thứ 2">Thứ 2</option>
+                            <option value="Thứ 3">Thứ 3</option>
+                            <option value="Thứ 4">Thứ 4</option>
+                            <option value="Thứ 5">Thứ 5</option>
+                            <option value="Thứ 6">Thứ 6</option>
+                            <option value="Thứ 7">Thứ 7</option>
+                            <option value="Chủ Nhật">Chủ Nhật</option>
+                        </select>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Khung giờ ca trực</label>
+                        <select id="shiftSlotSelect" class="w-full p-2.5 border-2 border-blue-500 rounded-xl bg-white text-blue-700 font-bold text-base focus:outline-none">
+                            <option value="" data-hours="0">-- Chọn ca trực hôm nay --</option>
+                            <option value="7h - 9h" data-hours="2">7h - 9h (2 tiếng)</option>
+                            <option value="7h - 10h" data-hours="3">7h - 10h (3 tiếng)</option>
+                            <option value="7h - 11h" data-hours="4">7h - 11h (4 tiếng)</option>
+                            <option value="7h - 12h" data-hours="5">7h - 12h (5 tiếng)</option>
+                            <option value="7h - 13h" data-hours="6">7h - 13h (6 tiếng)</option>
+                            <option value="7h - 14h" data-hours="7">7h - 14h (7 tiếng)</option>
+                            <option value="7h - 15h" data-hours="8">7h - 15h (8 tiếng)</option>
+                            <option value="7h - 16h" data-hours="9">7h - 16h (9 tiếng)</option>
+                            <option value="7h - 17h" data-hours="10">7h - 17h (10 tiếng)</option>
+                            <option value="12h - 17h" data-hours="5">12h - 17h (5 tiếng)</option>
+                            <option value="13h - 21h" data-hours="8">13h - 21h (8 tiếng)</option>
+                            <option value="14h - 21h" data-hours="7">14h - 21h (7 tiếng)</option>
+                            <option value="15h - 17h" data-hours="2">15h - 17h (2 tiếng)</option>
+                            <option value="15h - 21h" data-hours="6">15h - 21h (6 tiếng)</option>
+                            <option value="16h - 21h" data-hours="5">16h - 21h (5 tiếng)</option>
+                            <option value="17h - 21h" data-hours="4">17h - 21h (4 tiếng)</option>
+                            <option value="18h - 21h" data-hours="3">18h - 21h (3 tiếng)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2.5 mb-4">
+                    <input type="text" id="reportNote" placeholder="Ghi chú ca trực" class="flex-1 p-2.5 border border-blue-200 rounded-xl bg-white text-sm focus:outline-none focus:border-blue-500">
+                    <button type="button" onclick="submitShiftReport()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm whitespace-nowrap transition shadow-sm">
+                        ✅ Điểm danh & Lưu ca
+                    </button>
+                </div>
+
+                <!-- Thống kê nhanh chỉ hiển thị cho quản lý -->
+                <div id="adminStatsGrid" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3 text-sm">
+                    <div class="bg-white p-2.5 rounded-xl border border-blue-100">
+                        <span class="text-gray-500 text-xs block">Tổng số ca đã chốt</span>
+                        <strong id="totalShiftCount" class="text-blue-700 text-base">0</strong>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-blue-100">
+                        <span class="text-gray-500 text-xs block">Tổng giờ làm chuẩn</span>
+                        <strong id="totalShiftHours" class="text-blue-700 text-base">0 giờ</strong>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-blue-100">
+                        <span class="text-gray-500 text-xs block">Tổng doanh thu đơn</span>
+                        <strong id="totalShiftOrderRevenue" class="text-emerald-700 text-base">0 VNĐ</strong>
+                    </div>
+                </div>
+
+                <!-- Danh sách ca đã chốt -->
+                <div id="shiftHistoryList" class="space-y-2 max-h-72 overflow-y-auto"></div>
+            </div>
+        </div>
+
+        <!-- Khung quản lý danh sách nhân viên (chỉ quản lý thanhtien@gmail.com mới thao tác) -->
+        <div id="staffManagerBox" class="hidden bg-amber-50 p-3.5 rounded-lg mb-5 border border-amber-200">
+            <h2 class="font-semibold text-amber-900 mb-2 text-sm">👤 Danh sách nhân viên & Email đăng nhập</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input type="text" id="newStaffName" placeholder="Tên nhân viên" class="p-2 border rounded-lg bg-white text-sm">
+                <input type="email" id="newStaffEmail" placeholder="Email đăng nhập" class="p-2 border rounded-lg bg-white text-sm">
+                <button onclick="addStaff()" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-4 py-2 rounded-lg text-sm">
+                    + Lưu nhân viên
+                </button>
+            </div>
+            <div id="staffTags" class="flex flex-wrap gap-2 mt-2.5"></div>
+        </div>
+
+        <!-- Form lên đơn -->
+        <div id="orderFormCard" class="bg-blue-50 p-4 rounded-lg mb-6 border border-blue-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 class="font-semibold text-gray-700">+ Lên đơn hàng mới</h2>
+                <div id="prefilledCustomerBanner" class="hidden flex items-center gap-2 bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-semibold px-3 py-1 rounded-full">
+                    <span id="prefilledCustomerText">Đã điền sẵn khách cũ</span>
+                    <button type="button" onclick="clearPrefilledCustomer()" class="text-emerald-800 hover:text-red-600 underline font-bold ml-1">Bỏ điền sẵn</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <select id="staffName" class="p-2.5 border rounded-lg bg-white">
+                    <option value="">-- Chọn nhân viên lên đơn --</option>
+                </select>
+                <input type="text" id="custName" placeholder="Tên khách hàng" class="p-2.5 border rounded-lg bg-white">
+                <input type="tel" id="custPhone" placeholder="Số điện thoại khách" class="p-2.5 border rounded-lg bg-white">
+                <input type="text" id="items" placeholder="Giặt những gì" class="p-2.5 border rounded-lg bg-white">
+                <input type="number" id="price" placeholder="Tổng tiền" class="p-2.5 border rounded-lg bg-white">
+                <select id="status" class="p-2.5 border rounded-lg bg-white">
+                    <option value="Đang giặt">Đang giặt</option>
+                    <option value="Đã giặt xong">Đã giặt xong</option>
+                    <option value="Đã giao & Thu tiền">Đã giao & Thu tiền</option>
+                </select>
+            </div>
+            <button onclick="addOrder()" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg transition">
+                LƯU ĐƠN HÀNG
+            </button>
+        </div>
+
+        <!-- Bộ lọc khoảng ngày xuất Excel & xem thống kê (chỉ hiển thị cho quản lý thanhtien@gmail.com) -->
+        <div id="dateRangeFilterBox" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3.5 mb-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+                <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">📅 Lọc dữ liệu theo khoảng ngày</span>
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="setQuickDatePreset('today')" class="text-xs bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg font-semibold">Hôm nay</button>
+                    <button type="button" onclick="setQuickDatePreset('7days')" class="text-xs bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg font-semibold">7 ngày qua</button>
+                    <button type="button" onclick="setQuickDatePreset('14days')" class="text-xs bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg font-semibold">14 ngày qua</button>
+                    <button type="button" onclick="clearDateRangeFilter()" class="text-xs bg-white hover:bg-gray-100 text-gray-600 border border-gray-300 px-2.5 py-1 rounded-lg font-semibold">Tất cả ngày</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Từ ngày</label>
+                    <input type="date" id="filterFromDate" onchange="onDateRangeChange()" class="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Đến ngày</label>
+                    <input type="date" id="filterToDate" onchange="onDateRangeChange()" class="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm">
+                </div>
+            </div>
+            <p id="dateFilterStatus" class="text-xs text-blue-700 font-medium mt-2">Đang lấy toàn bộ dữ liệu từ trước đến nay</p>
+        </div>
+
+        <!-- Thanh công cụ: Tìm kiếm & Xuất Excel (nút xuất Excel chỉ hiện với thanhtien@gmail.com) -->
+        <div class="flex flex-col md:flex-row gap-3 justify-between items-start mb-4">
+            <div class="w-full md:flex-1 relative">
+                <input type="text" id="searchInput" oninput="renderOrders()" placeholder="🔍 Gõ 3 số cuối SĐT hoặc tên khách..." class="w-full p-2.5 border rounded-lg">
+                <div id="quickSuggestions" class="hidden bg-blue-50 border border-blue-200 rounded-lg mt-1.5 p-2 space-y-1.5 max-h-56 overflow-y-auto"></div>
+            </div>
+            <button id="exportOrdersBtn" onclick="exportExcel()" class="hidden w-full md:w-auto bg-green-600 hover:bg-green-700 text-white font-semibold px-4 py-2.5 rounded-lg whitespace-nowrap">
+                📊 Xuất Excel Đơn Hàng
+            </button>
+        </div>
+
+        <!-- Thống kê nhanh đơn hàng -->
+        <div class="flex justify-between text-sm font-semibold text-gray-600 bg-gray-100 p-3 rounded-lg mb-3">
+            <span>Tổng số đơn: <strong id="totalOrders" class="text-blue-600">0</strong></span>
+            <span>Tổng doanh thu: <strong id="totalRevenue" class="text-green-600">0 VNĐ</strong></span>
+        </div>
+
+        <!-- Danh sách đơn hàng -->
+        <div id="orderList" class="space-y-3"></div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCpZTs0UpvZr0qppzEFRWeQhRRRwt-3nVs",
+            authDomain: "tizat-68687979.firebaseapp.com",
+            projectId: "tizat-68687979",
+            storageBucket: "tizat-68687979.firebasestorage.app",
+            messagingSenderId: "729176921959",
+            appId: "1:729176921959:web:3a2a5c3488b9a3121e41c2"
+        };
+
+        const ADMIN_EMAIL = "thanhtien@gmail.com";
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const ordersCol = collection(db, "orders");
+        const staffsCol = collection(db, "staffs");
+        const shiftsCol = collection(db, "shifts");
+
+        let currentUser = null;
+        let allOrders = [];
+        let allStaffs = [];
+        let allShifts = [];
+        let unsubOrders = null;
+        let unsubStaffs = null;
+        let unsubShifts = null;
+
+        function isAdminUser() {
+            return Boolean(currentUser && (currentUser.email || "").toLowerCase() === ADMIN_EMAIL);
+        }
+
+        function setDefaultDateAndDay() {
+            const now = new Date();
+            const days = ["Chủ Nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
+            const todayName = days[now.getDay()];
+            const daySelect = document.getElementById("shiftDaySelect");
+            if (daySelect) daySelect.value = todayName;
+
+            const dd = String(now.getDate()).padStart(2, "0");
+            const mm = String(now.getMonth() + 1).padStart(2, "0");
+            const yyyy = now.getFullYear();
+            const badge = document.getElementById("todayDateBadge");
+            if (badge) badge.textContent = `${dd}/${mm}/${yyyy}`;
+        }
+        setDefaultDateAndDay();
+
+        function applyRolePermissions() {
+            const admin = isAdminUser();
+            const toggleIds = ["adminBadge", "exportShiftsBtn", "exportOrdersBtn", "adminStatsGrid", "staffManagerBox", "dateRangeFilterBox"];
+            toggleIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (admin) el.classList.remove("hidden");
+                else el.classList.add("hidden");
+            });
+        }
+
+        function getStaffNameByEmail(email) {
+            if (!email) return "";
+            const found = allStaffs.find(s => (s.email || "").toLowerCase() === email.toLowerCase());
+            return found ? found.name : email.split("@")[0];
+        }
+
+        function getTotalOrdersRevenue(list = allOrders) {
+            return list.reduce((sum, o) => sum + (Number(o.price) || 0), 0);
+        }
+
+        function parseRecordDateToYMD(record) {
+            if (record && typeof record.timestamp === "number" && !Number.isNaN(record.timestamp)) {
+                const d = new Date(record.timestamp);
+                const yyyy = d.getFullYear();
+                const mm = String(d.getMonth() + 1).padStart(2, "0");
+                const dd = String(d.getDate()).padStart(2, "0");
+                return `${yyyy}-${mm}-${dd}`;
+            }
+            const raw = (record && (record.dateOnly || record.createdAt || record.submittedAt || "")).trim();
+            const match = raw.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+            if (match) {
+                const dd = match[1].padStart(2, "0");
+                const mm = match[2].padStart(2, "0");
+                const yyyy = match[3];
+                return `${yyyy}-${mm}-${dd}`;
+            }
+            return "";
+        }
+
+        function getDateRangeBounds() {
+            const fromVal = (document.getElementById("filterFromDate")?.value || "").trim();
+            const toVal = (document.getElementById("filterToDate")?.value || "").trim();
+            return { fromVal, toVal };
+        }
+
+        function isRecordInDateRange(record) {
+            const { fromVal, toVal } = getDateRangeBounds();
+            if (!fromVal && !toVal) return true;
+            const ymd = parseRecordDateToYMD(record);
+            if (!ymd) return false;
+            if (fromVal && ymd < fromVal) return false;
+            if (toVal && ymd > toVal) return false;
+            return true;
+        }
+
+        function getFilteredShiftsByDate() {
+            return allShifts.filter(isRecordInDateRange);
+        }
+
+        function getFilteredOrdersByDate() {
+            return allOrders.filter(isRecordInDateRange);
+        }
+
+        function formatYMDToVN(ymd) {
+            if (!ymd) return "";
+            const parts = ymd.split("-");
+            if (parts.length !== 3) return ymd;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        function toLocalInputYMD(dateObj) {
+            const yyyy = dateObj.getFullYear();
+            const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+            const dd = String(dateObj.getDate()).padStart(2, "0");
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function updateDateFilterStatus() {
+            const statusEl = document.getElementById("dateFilterStatus");
+            if (!statusEl) return;
+            const { fromVal, toVal } = getDateRangeBounds();
+            const fShifts = getFilteredShiftsByDate();
+            const fOrders = getFilteredOrdersByDate();
+            if (!fromVal && !toVal) {
+                statusEl.textContent = `Đang lấy toàn bộ dữ liệu (${allShifts.length} ca trực, ${allOrders.length} đơn hàng)`;
+                return;
+            }
+            const fromVN = fromVal ? formatYMDToVN(fromVal) : "đầu kỳ";
+            const toVN = toVal ? formatYMDToVN(toVal) : "hiện tại";
+            statusEl.textContent = `Khoảng lọc: ${fromVN} đến ${toVN} — Khớp ${fShifts.length} ca trực, ${fOrders.length} đơn hàng`;
+        }
+
+        window.onDateRangeChange = () => {
+            const fromEl = document.getElementById("filterFromDate");
+            const toEl = document.getElementById("filterToDate");
+            if (fromEl && toEl && fromEl.value && toEl.value && fromEl.value > toEl.value) {
+                toEl.value = fromEl.value;
+            }
+            updateDateFilterStatus();
+            renderShifts();
+            renderOrders();
+        };
+
+        window.setQuickDatePreset = (preset) => {
+            const now = new Date();
+            const toYMD = toLocalInputYMD(now);
+            const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            if (preset === "7days") {
+                start.setDate(start.getDate() - 6);
+            } else if (preset === "14days") {
+                start.setDate(start.getDate() - 13);
+            }
+            const fromYMD = toLocalInputYMD(start);
+            const fromEl = document.getElementById("filterFromDate");
+            const toEl = document.getElementById("filterToDate");
+            if (fromEl) fromEl.value = fromYMD;
+            if (toEl) toEl.value = toYMD;
+            window.onDateRangeChange();
+        };
+
+        window.clearDateRangeFilter = () => {
+            const fromEl = document.getElementById("filterFromDate");
+            const toEl = document.getElementById("filterToDate");
+            if (fromEl) fromEl.value = "";
+            if (toEl) toEl.value = "";
+            window.onDateRangeChange();
+        };
+
+        // Đăng nhập & đăng xuất
+        async function performLogin() {
+            const email = document.getElementById("loginEmail").value.trim();
+            const password = document.getElementById("loginPassword").value;
+            const errEl = document.getElementById("loginError");
+            errEl.classList.add("hidden");
+            if (!email || !password) {
+                errEl.textContent = "Vui lòng nhập đầy đủ email và mật khẩu.";
+                errEl.classList.remove("hidden");
+                return;
+            }
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+            } catch (err) {
+                const code = err && err.code ? ` [${err.code}]` : "";
+                errEl.textContent = `Đăng nhập thất bại${code}: kiểm tra lại email hoặc mật khẩu.`;
+                errEl.classList.remove("hidden");
+            }
+        }
+        window.loginStaff = performLogin;
+        document.getElementById("loginBtn")?.addEventListener("click", performLogin);
+        document.getElementById("loginPassword")?.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") performLogin();
+        });
+
+        window.logoutStaff = async () => {
+            await signOut(auth);
+        };
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (unsubOrders) unsubOrders();
+            if (unsubStaffs) unsubStaffs();
+            if (unsubShifts) unsubShifts();
+            if (user) {
+                document.getElementById("loginBox").classList.add("hidden");
+                document.getElementById("appBox").classList.remove("hidden");
+                setDefaultDateAndDay();
+                applyRolePermissions();
+                updateUserHeader();
+
+                const qStaffs = query(staffsCol, orderBy("createdAt", "asc"));
+                unsubStaffs = onSnapshot(qStaffs, (snapshot) => {
+                    allStaffs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                    renderStaffOptions();
+                    updateUserHeader();
+                    renderShifts();
+                });
+
+                const qOrders = query(ordersCol, orderBy("timestamp", "desc"));
+                unsubOrders = onSnapshot(qOrders, (snapshot) => {
+                    allOrders = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                    renderOrders();
+                    renderShifts();
+                });
+
+                const qShifts = query(shiftsCol, orderBy("timestamp", "desc"));
+                unsubShifts = onSnapshot(qShifts, (snapshot) => {
+                    allShifts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                    renderShifts();
+                });
+            } else {
+                document.getElementById("appBox").classList.add("hidden");
+                document.getElementById("loginBox").classList.remove("hidden");
+            }
+        });
+
+        function updateUserHeader() {
+            if (!currentUser) return;
+            const displayName = getStaffNameByEmail(currentUser.email);
+            document.getElementById("currentUserLabel").textContent = `${displayName} - ${currentUser.email}`;
+        }
+
+        // Quản lý danh sách nhân viên
+        function renderStaffOptions() {
+            const selectEl = document.getElementById("staffName");
+            const tagsEl = document.getElementById("staffTags");
+            const currentSelected = selectEl.value;
+            const loggedName = currentUser ? getStaffNameByEmail(currentUser.email) : "";
+            selectEl.innerHTML = '<option value="">-- Chọn nhân viên lên đơn --</option>';
+            tagsEl.innerHTML = "";
+            allStaffs.forEach(s => {
+                const opt = document.createElement("option");
+                opt.value = s.name;
+                opt.textContent = s.name;
+                if (s.name === currentSelected || (!currentSelected && s.name === loggedName)) {
+                    opt.selected = true;
+                }
+                selectEl.appendChild(opt);
+                tagsEl.innerHTML += `
+                    <span class="inline-flex items-center gap-1.5 bg-white border border-amber-300 text-gray-800 text-xs font-medium px-2.5 py-1 rounded-full">
+                        ${s.name}${s.email ? ` <span class="text-gray-400">${s.email}</span>` : ""}
+                        <button onclick="removeStaff('${s.id}')" title="Xóa nhân viên" class="text-red-500 hover:text-red-700 font-bold">×</button>
+                    </span>
+                `;
+            });
+        }
+
+        window.addStaff = async () => {
+            if (!isAdminUser()) {
+                alert("Chỉ tài khoản quản lý mới có quyền thêm nhân viên!");
+                return;
+            }
+            const nameInput = document.getElementById("newStaffName");
+            const emailInput = document.getElementById("newStaffEmail");
+            const name = nameInput.value.trim();
+            const email = emailInput.value.trim().toLowerCase();
+            if (!name) {
+                alert("Vui lòng nhập tên nhân viên!");
+                return;
+            }
+            const exists = allStaffs.some(s => s.name.toLowerCase() === name.toLowerCase());
+            if (exists) {
+                alert("Nhân viên này đã có trong danh sách!");
+                return;
+            }
+            await addDoc(staffsCol, { name, email, createdAt: Date.now() });
+            nameInput.value = "";
+            emailInput.value = "";
+        };
+
+        window.removeStaff = async (id) => {
+            if (!isAdminUser()) {
+                alert("Chỉ tài khoản quản lý mới có quyền xóa nhân viên!");
+                return;
+            }
+            if (confirm("Xóa tên nhân viên này khỏi danh sách chọn?")) {
+                await deleteDoc(doc(db, "staffs", id));
+            }
+        };
+
+        // Điểm danh & lưu báo cáo ca trực
+        window.submitShiftReport = async () => {
+            if (!currentUser) return;
+            const staffName = getStaffNameByEmail(currentUser.email);
+            const dayOfWeek = document.getElementById("shiftDaySelect").value;
+            const slotEl = document.getElementById("shiftSlotSelect");
+            const shiftSlot = slotEl.value;
+            if (!shiftSlot) {
+                alert("Vui lòng chọn ca trực hôm nay trước khi lưu!");
+                slotEl.focus();
+                return;
+            }
+            const standardHours = Number(slotEl.options[slotEl.selectedIndex].getAttribute("data-hours")) || 0;
+            const handoverNote = document.getElementById("reportNote").value.trim();
+            const now = new Date();
+            const dateOnly = now.toLocaleDateString("vi-VN");
+            const timeSubmitted = now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) + " " + dateOnly;
+
+            await addDoc(shiftsCol, {
+                userUid: currentUser.uid,
+                staffEmail: currentUser.email,
+                staffName,
+                dayOfWeek,
+                shiftSlot,
+                standardHours,
+                handoverNote,
+                dateOnly,
+                submittedAt: timeSubmitted,
+                timestamp: Date.now()
+            });
+
+            slotEl.value = "";
+            document.getElementById("reportNote").value = "";
+            alert(`Đã điểm danh ca ${dayOfWeek} ${shiftSlot} (${standardHours} tiếng) của ${staffName}!`);
+        };
+
+        window.deleteShift = async (id, label) => {
+            if (!isAdminUser()) {
+                alert("Chỉ tài khoản quản lý mới có quyền xóa lịch sử ca trực!");
+                return;
+            }
+            if (confirm(`Xóa bản ghi ca trực "${label}"?`)) {
+                await deleteDoc(doc(db, "shifts", id));
+            }
+        };
+
+        window.copyShiftReportText = async (shiftId) => {
+            const sh = allShifts.find(s => s.id === shiftId);
+            if (!sh) return;
+            const hrs = Number(sh.standardHours ?? sh.durationHours) || 0;
+            const msg = [
+                `📋 ĐIỂM DANH CA TRỰC GIẶT SẤY`,
+                `- Nhân viên: ${sh.staffName}`,
+                `- Ca trực: ${sh.dayOfWeek || ""} | ${sh.shiftSlot || sh.shiftType || ""} (${hrs} tiếng)`,
+                `- Thời gian điểm danh: ${sh.submittedAt || sh.endTimeText || ""}`,
+                `- Ghi chú: ${sh.handoverNote || "Không có"}`
+            ].join("\n");
+            try {
+                await navigator.clipboard.writeText(msg);
+                alert("Đã copy thông tin điểm danh ca! Mở Zalo và dán để gửi.");
+            } catch (e) {
+                prompt("Copy nội dung dưới đây:", msg);
+            }
+        };
+
+        function renderShifts() {
+            const listEl = document.getElementById("shiftHistoryList");
+            if (!listEl) return;
+            const admin = isAdminUser();
+            let totalHours = 0;
+            listEl.innerHTML = "";
+            allShifts.forEach(sh => {
+                const hrs = Number(sh.standardHours ?? sh.durationHours) || 0;
+                totalHours += hrs;
+                const dayLabel = sh.dayOfWeek || "";
+                const slotLabel = sh.shiftSlot || sh.shiftType || "";
+                const timeLabel = sh.submittedAt || sh.endTimeText || sh.startTimeText || "";
+                const deleteBtnHtml = admin
+                    ? `<button type="button" onclick="deleteShift('${sh.id}', '${(sh.staffName + " - " + slotLabel).replace(/'/g, "\'")}')" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-2 py-1 rounded font-semibold">Xóa</button>`
+                    : "";
+                listEl.innerHTML += `
+                    <div class="bg-white border border-blue-100 rounded-xl p-3 text-xs flex flex-col sm:flex-row justify-between sm:items-center gap-2 shadow-xs">
+                        <div class="space-y-0.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <strong class="text-gray-900 text-sm">${sh.staffName}</strong>
+                                ${dayLabel ? `<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">${dayLabel}</span>` : ""}
+                                <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">${slotLabel} (${hrs} tiếng)</span>
+                            </div>
+                            <div class="text-gray-500">Điểm danh lúc: ${timeLabel}</div>
+                            ${sh.handoverNote ? `<div class="text-amber-800 bg-amber-50 px-2 py-0.5 rounded inline-block mt-0.5">📝 Ghi chú: ${sh.handoverNote}</div>` : ""}
+                        </div>
+                        <div class="flex items-center gap-1.5 self-end sm:self-center">
+                            <button type="button" onclick="copyShiftReportText('${sh.id}')" class="bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 px-2.5 py-1 rounded font-semibold whitespace-nowrap">
+                                📋 Copy Zalo
+                            </button>
+                            ${deleteBtnHtml}
+                        </div>
+                    </div>
+                `;
+            });
+            const shiftsForStats = admin ? getFilteredShiftsByDate() : allShifts;
+            const ordersForStats = admin ? getFilteredOrdersByDate() : allOrders;
+            const statsHours = admin
+                ? shiftsForStats.reduce((sum, s) => sum + (Number(s.standardHours ?? s.durationHours) || 0), 0)
+                : totalHours;
+            document.getElementById("totalShiftCount").textContent = shiftsForStats.length;
+            document.getElementById("totalShiftHours").textContent = `${statsHours} giờ`;
+            document.getElementById("totalShiftOrderRevenue").textContent = `${getTotalOrdersRevenue(ordersForStats).toLocaleString("vi-VN")} VNĐ`;
+            if (admin) updateDateFilterStatus();
+        }
+
+        // Đơn hàng: thêm, cập nhật trạng thái, xóa đơn
+        window.addOrder = async () => {
+            if (!currentUser) return;
+            const staff = document.getElementById("staffName").value || getStaffNameByEmail(currentUser.email);
+            const name = document.getElementById("custName").value.trim();
+            const phone = document.getElementById("custPhone").value.trim();
+            const items = document.getElementById("items").value.trim();
+            const price = Number(document.getElementById("price").value);
+            const status = document.getElementById("status").value;
+            if (!staff || !name || !phone || !price) {
+                alert("Vui lòng nhập đủ: Nhân viên, Tên khách, SĐT và Số tiền!");
+                return;
+            }
+            const now = new Date();
+            const timeString = now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) + " " + now.toLocaleDateString("vi-VN");
+            await addDoc(ordersCol, {
+                staff,
+                createdByEmail: currentUser.email,
+                name, phone, items, price, status,
+                createdAt: timeString,
+                dateOnly: now.toLocaleDateString("vi-VN"),
+                timestamp: Date.now()
+            });
+            document.getElementById("custName").value = "";
+            document.getElementById("custPhone").value = "";
+            document.getElementById("items").value = "";
+            document.getElementById("price").value = "";
+            document.getElementById("prefilledCustomerBanner")?.classList.add("hidden");
+        };
+
+        window.changeStatus = async (id, newStatus) => {
+            await updateDoc(doc(db, "orders", id), { status: newStatus });
+        };
+
+        window.deleteOrder = async (id, custName) => {
+            if (confirm(`Xóa đơn hàng của khách "${custName}"? Hành động này không thể hoàn tác.`)) {
+                await deleteDoc(doc(db, "orders", id));
+            }
+        };
+
+        window.clearPrefilledCustomer = () => {
+            const nameEl = document.getElementById("custName");
+            const phoneEl = document.getElementById("custPhone");
+            const itemsEl = document.getElementById("items");
+            const bannerEl = document.getElementById("prefilledCustomerBanner");
+            if (nameEl) nameEl.value = "";
+            if (phoneEl) phoneEl.value = "";
+            if (itemsEl) itemsEl.value = "";
+            if (bannerEl) bannerEl.classList.add("hidden");
+        };
+
+        window.selectSuggestion = (phoneOrName, customerName = "") => {
+            const searchInput = document.getElementById("searchInput");
+            if (searchInput) searchInput.value = phoneOrName || "";
+            renderOrders();
+
+            const nameEl = document.getElementById("custName");
+            const phoneEl = document.getElementById("custPhone");
+            const itemsEl = document.getElementById("items");
+            const bannerEl = document.getElementById("prefilledCustomerBanner");
+            const bannerTextEl = document.getElementById("prefilledCustomerText");
+
+            const matched = allOrders.find(o => {
+                const samePhone = phoneOrName && (o.phone || "").trim() === String(phoneOrName).trim();
+                const sameName = customerName && (o.name || "").trim().toLowerCase() === String(customerName).trim().toLowerCase();
+                return customerName ? (samePhone && sameName) : samePhone;
+            });
+
+            const resolvedName = (customerName || (matched && matched.name) || "").trim();
+            const resolvedPhone = (phoneOrName || (matched && matched.phone) || "").trim();
+
+            if (nameEl && resolvedName) nameEl.value = resolvedName;
+            if (phoneEl && resolvedPhone) phoneEl.value = resolvedPhone;
+
+            if (itemsEl) {
+                itemsEl.value = "";
+                itemsEl.scrollIntoView({ behavior: "smooth", block: "center" });
+                setTimeout(() => itemsEl.focus(), 180);
+            }
+
+            if (bannerEl && bannerTextEl && (resolvedName || resolvedPhone)) {
+                bannerTextEl.textContent = `Khách cũ: ${resolvedName || "Chưa rõ tên"} (${resolvedPhone || "Chưa rõ SĐT"}) — Nhập đồ giặt ngay`;
+                bannerEl.classList.remove("hidden");
+            }
+        };
+
+        window.renderOrders = () => {
+            const rawKeyword = document.getElementById("searchInput").value.trim();
+            const keyword = rawKeyword.toLowerCase();
+            const digitsOnly = rawKeyword.replace(/\D/g, "");
+            const listEl = document.getElementById("orderList");
+            const sugEl = document.getElementById("quickSuggestions");
+            listEl.innerHTML = "";
+            sugEl.innerHTML = "";
+            let filtered = allOrders.filter(o => {
+                const phoneDigits = (o.phone || "").replace(/\D/g, "");
+                const matchPhone = digitsOnly.length > 0 && phoneDigits.includes(digitsOnly);
+                const matchText = keyword.length > 0 && (
+                    (o.name || "").toLowerCase().includes(keyword) ||
+                    (o.phone || "").toLowerCase().includes(keyword) ||
+                    (o.staff || "").toLowerCase().includes(keyword)
+                );
+                return rawKeyword === "" ? true : (matchPhone || matchText);
+            });
+            if (rawKeyword.length > 0 && filtered.length > 0) {
+                sugEl.classList.remove("hidden");
+                const uniqueCustomers = [];
+                const seenPhones = new Set();
+                for (const item of filtered) {
+                    const key = `${item.name}_${item.phone}`;
+                    if (!seenPhones.has(key)) {
+                        seenPhones.add(key);
+                        uniqueCustomers.push(item);
+                    }
+                }
+                sugEl.innerHTML = `<div class="text-xs font-semibold text-blue-800 px-1">Khớp ${uniqueCustomers.length} khách:</div>`;
+                uniqueCustomers.slice(0, 6).forEach(c => {
+                    const safePhone = String(c.phone || "").replace(/'/g, "\\'");
+                    const safeName = String(c.name || "").replace(/'/g, "\\'");
+                    sugEl.innerHTML += `
+                        <button type="button" onclick="selectSuggestion('${safePhone}', '${safeName}')" class="w-full text-left bg-white hover:bg-blue-100 border border-blue-200 rounded px-3 py-2 text-sm flex justify-between items-center transition">
+                            <span>
+                                <strong class="text-gray-900">${c.name}</strong> —
+                                <span class="font-bold text-blue-600">${c.phone}</span>
+                            </span>
+                            <span class="text-xs text-gray-500 truncate max-w-[140px]">${c.items || ""}</span>
+                        </button>
+                    `;
+                });
+            } else {
+                sugEl.classList.add("hidden");
+            }
+            let revenue = 0;
+            filtered.forEach(o => {
+                revenue += Number(o.price) || 0;
+                listEl.innerHTML += `
+                    <div class="border rounded-lg p-3.5 bg-white shadow-sm flex flex-col md:flex-row justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-lg text-gray-800">${o.name}</span>
+                                <a href="tel:${o.phone}" class="text-blue-600 text-sm font-semibold">${o.phone}</a>
+                            </div>
+                            <p class="text-gray-600 text-sm mt-1">🧺 <strong>Đồ giặt:</strong> ${o.items}</p>
+                            <p class="text-xs text-gray-400 mt-1">🕒 ${o.createdAt} | 👤 NV: <strong>${o.staff}</strong></p>
+                        </div>
+                        <div class="flex md:flex-col justify-between items-end gap-1.5">
+                            <span class="font-bold text-green-600 text-lg">${(Number(o.price) || 0).toLocaleString("vi-VN")} VNĐ</span>
+                            <div class="flex items-center gap-1.5">
+                                <select onchange="changeStatus('${o.id}', this.value)" class="text-xs border rounded p-1.5 bg-gray-50">
+                                    <option value="Đang giặt" ${o.status === "Đang giặt" ? "selected" : ""}>⏳ Đang giặt</option>
+                                    <option value="Đã giặt xong" ${o.status === "Đã giặt xong" ? "selected" : ""}>✅ Đã giặt xong</option>
+                                    <option value="Đã giao & Thu tiền" ${o.status === "Đã giao & Thu tiền" ? "selected" : ""}>💰 Đã giao & Thu tiền</option>
+                                </select>
+                                <button onclick="deleteOrder('${o.id}', '${o.name.replace(/'/g, "\'")}')" class="text-xs bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded px-2 py-1.5 font-semibold">
+                                    Xóa
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            document.getElementById("totalOrders").innerText = filtered.length;
+            document.getElementById("totalRevenue").innerText = revenue.toLocaleString("vi-VN") + " VNĐ";
+        };
+
+        // Xuất Excel đơn hàng theo khoảng ngày (chỉ quản lý thanhtien@gmail.com)
+        window.exportExcel = () => {
+            if (!isAdminUser()) {
+                alert("Chỉ tài khoản quản lý thanhtien@gmail.com mới có quyền xuất Excel thống kê!");
+                return;
+            }
+            const { fromVal, toVal } = getDateRangeBounds();
+            const targetOrders = getFilteredOrdersByDate();
+            if (targetOrders.length === 0) {
+                alert("Không có đơn hàng nào trong khoảng ngày đã chọn!");
+                return;
+            }
+            const rangeLabel = (fromVal || toVal)
+                ? `${fromVal ? formatYMDToVN(fromVal) : "Đầu kỳ"} - ${toVal ? formatYMDToVN(toVal) : "Hiện tại"}`
+                : "Tất cả";
+
+            const dataToExport = targetOrders.map((o, index) => ({
+                "STT": index + 1,
+                "Ngày": o.dateOnly || "",
+                "Ngày giờ": o.createdAt,
+                "Nhân viên": o.staff,
+                "Tài khoản": o.createdByEmail || "",
+                "Tên khách hàng": o.name,
+                "Số điện thoại": o.phone,
+                "Chi tiết đồ giặt": o.items,
+                "Thành tiền": Number(o.price) || 0,
+                "Trạng thái": o.status
+            }));
+
+            const totalRev = targetOrders.reduce((s, o) => s + (Number(o.price) || 0), 0);
+            const paidRev = targetOrders
+                .filter(o => o.status === "Đã giao & Thu tiền")
+                .reduce((s, o) => s + (Number(o.price) || 0), 0);
+            const unpaidRev = totalRev - paidRev;
+
+            const staffStatsMap = {};
+            targetOrders.forEach(o => {
+                const st = o.staff || "Chưa rõ";
+                if (!staffStatsMap[st]) {
+                    staffStatsMap[st] = { "Nhân viên": st, "Số đơn": 0, "Doanh thu": 0 };
+                }
+                staffStatsMap[st]["Số đơn"] += 1;
+                staffStatsMap[st]["Doanh thu"] += Number(o.price) || 0;
+            });
+
+            const quickSummaryRows = [
+                { "Hạng mục thống kê": "Khoảng ngày thống kê", "Giá trị": rangeLabel },
+                { "Hạng mục thống kê": "Tổng số đơn hàng", "Giá trị": targetOrders.length },
+                { "Hạng mục thống kê": "Tổng doanh thu đơn hàng", "Giá trị": totalRev },
+                { "Hạng mục thống kê": "Đã giao & Thu tiền", "Giá trị": paidRev },
+                { "Hạng mục thống kê": "Chưa thu / Đang xử lý", "Giá trị": unpaidRev },
+                { "Hạng mục thống kê": "--- THỐNG KÊ THEO NHÂN VIÊN ---", "Giá trị": "" },
+                ...Object.values(staffStatsMap).map(item => ({
+                    "Hạng mục thống kê": `${item["Nhân viên"]} - ${item["Số đơn"]} đơn`,
+                    "Giá trị": item["Doanh thu"]
+                }))
+            ];
+
+            const workbook = XLSX.utils.book_new();
+
+            const wsSummary = XLSX.utils.json_to_sheet(quickSummaryRows);
+            wsSummary["!cols"] = [{ wch: 36 }, { wch: 24 }];
+            XLSX.utils.book_append_sheet(workbook, wsSummary, "Thong_Ke_Nhanh");
+
+            const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+            worksheet["!cols"] = [
+                { wch: 6 }, { wch: 13 }, { wch: 18 }, { wch: 22 }, { wch: 24 },
+                { wch: 22 }, { wch: 15 }, { wch: 30 }, { wch: 18 }, { wch: 20 }
+            ];
+            XLSX.utils.book_append_sheet(workbook, worksheet, "DanhSachDonHang");
+
+            const suffix = (fromVal || toVal)
+                ? `${fromVal || "dau"}_${toVal || "cuoi"}`
+                : new Date().toLocaleDateString("vi-VN").replace(/\//g, "-");
+            XLSX.writeFile(workbook, `Bao_Cao_Don_Hang_${suffix}.xlsx`);
+        };
+
+        // Xuất Excel tổng kết ca làm theo khoảng ngày & đối soát doanh thu đơn hàng (chỉ quản lý thanhtien@gmail.com)
+        window.exportShiftsExcel = () => {
+            if (!isAdminUser()) {
+                alert("Chỉ tài khoản quản lý thanhtien@gmail.com mới có quyền xuất Excel thống kê!");
+                return;
+            }
+            const { fromVal, toVal } = getDateRangeBounds();
+            const targetShifts = getFilteredShiftsByDate();
+            const targetOrders = getFilteredOrdersByDate();
+            if (targetShifts.length === 0 && targetOrders.length === 0) {
+                alert("Không có dữ liệu ca làm hoặc đơn hàng nào trong khoảng ngày đã chọn!");
+                return;
+            }
+            const rangeLabel = (fromVal || toVal)
+                ? `${fromVal ? formatYMDToVN(fromVal) : "Đầu kỳ"} - ${toVal ? formatYMDToVN(toVal) : "Hiện tại"}`
+                : "Tất cả";
+
+            const summaryMap = {};
+            targetShifts.forEach(sh => {
+                const name = sh.staffName || "Chưa rõ tên";
+                const hrs = Number(sh.standardHours ?? sh.durationHours) || 0;
+                const note = (sh.handoverNote || "").trim();
+                if (!summaryMap[name]) {
+                    summaryMap[name] = {
+                        staffName: name,
+                        email: sh.staffEmail || "",
+                        shiftCount: 0,
+                        totalHours: 0,
+                        notes: []
+                    };
+                }
+                summaryMap[name].shiftCount += 1;
+                summaryMap[name].totalHours += hrs;
+                if (note) {
+                    summaryMap[name].notes.push(`${sh.dayOfWeek || ""} ${sh.shiftSlot || ""}: ${note}`);
+                }
+            });
+
+            const summaryRows = Object.values(summaryMap).map((item, idx) => ({
+                "STT": idx + 1,
+                "Tên nhân viên": item.staffName,
+                "Email tài khoản": item.email,
+                "Tổng số ca": item.shiftCount,
+                "Tổng giờ làm chuẩn": item.totalHours,
+                "Ghi chú ca trực": item.notes.join(" | ")
+            }));
+
+            const grandShifts = summaryRows.reduce((s, r) => s + r["Tổng số ca"], 0);
+            const grandHours = summaryRows.reduce((s, r) => s + r["Tổng giờ làm chuẩn"], 0);
+            const totalOrdersCount = targetOrders.length;
+            const totalOrdersRev = getTotalOrdersRevenue(targetOrders);
+
+            summaryRows.push({
+                "STT": "",
+                "Tên nhân viên": "TỔNG CỘNG CA TRỰC",
+                "Email tài khoản": "",
+                "Tổng số ca": grandShifts,
+                "Tổng giờ làm chuẩn": grandHours,
+                "Ghi chú ca trực": `Tổng đơn: ${totalOrdersCount} | Doanh thu đơn: ${totalOrdersRev.toLocaleString("vi-VN")} VNĐ`
+            });
+
+            const chronologicalShifts = [...targetShifts].reverse();
+            const detailRows = chronologicalShifts.map((sh, index) => {
+                const hrs = Number(sh.standardHours ?? sh.durationHours) || 0;
+                return {
+                    "STT": index + 1,
+                    "Ngày": sh.dateOnly || "",
+                    "Thứ": sh.dayOfWeek || "",
+                    "Nhân viên": sh.staffName || "",
+                    "Khung giờ ca": sh.shiftSlot || sh.shiftType || "",
+                    "Số giờ chuẩn": hrs,
+                    "Ghi chú ca trực": sh.handoverNote || "",
+                    "Thời điểm điểm danh": sh.submittedAt || sh.endTimeText || ""
+                };
+            });
+
+            const quickOrderStats = [
+                { "Thống kê nhanh": "Khoảng ngày thống kê", "Giá trị": rangeLabel },
+                { "Thống kê nhanh": "Tổng số đơn hàng", "Giá trị": totalOrdersCount },
+                { "Thống kê nhanh": "Tổng doanh thu đơn hàng", "Giá trị": totalOrdersRev },
+                { "Thống kê nhanh": "Tổng số ca trực đã chốt", "Giá trị": grandShifts },
+                { "Thống kê nhanh": "Tổng giờ làm chuẩn", "Giá trị": grandHours }
+            ];
+
+            const workbook = XLSX.utils.book_new();
+
+            const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+            wsSummary["!cols"] = [
+                { wch: 6 }, { wch: 24 }, { wch: 25 }, { wch: 13 },
+                { wch: 22 }, { wch: 48 }
+            ];
+            XLSX.utils.book_append_sheet(workbook, wsSummary, "Tong_Hop_Theo_NV");
+
+            const wsDetail = XLSX.utils.json_to_sheet(detailRows);
+            wsDetail["!cols"] = [
+                { wch: 6 }, { wch: 13 }, { wch: 11 }, { wch: 22 },
+                { wch: 15 }, { wch: 14 }, { wch: 42 }, { wch: 20 }
+            ];
+            XLSX.utils.book_append_sheet(workbook, wsDetail, "Chi_Tiet_Tung_Ca");
+
+            const wsQuick = XLSX.utils.json_to_sheet(quickOrderStats);
+            wsQuick["!cols"] = [{ wch: 32 }, { wch: 22 }];
+            XLSX.utils.book_append_sheet(workbook, wsQuick, "Thong_Ke_Nhanh");
+
+            const suffix = (fromVal || toVal)
+                ? `${fromVal || "dau"}_${toVal || "cuoi"}`
+                : new Date().toLocaleDateString("vi-VN").replace(/\//g, "-");
+            XLSX.writeFile(workbook, `Tong_Ket_Ca_Lam_${suffix}.xlsx`);
+        };
+    </script>
+</body>
+</html>
